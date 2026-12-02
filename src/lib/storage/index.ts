@@ -1,5 +1,6 @@
 import "server-only";
 import { LocalStorageProvider } from "./local";
+import { VercelBlobStorageProvider } from "./vercel-blob";
 import type { StorageProvider } from "./types";
 
 export function getStorageProvider(): StorageProvider {
@@ -9,7 +10,11 @@ export function getStorageProvider(): StorageProvider {
     return new LocalStorageProvider();
   }
 
+  if (provider === "vercel-blob") {
+    return new VercelBlobStorageProvider();
+  }
+
   throw new Error(
-    `Storage provider "${provider}" is not enabled yet. Keep STORAGE_PROVIDER=local during development or configure production credentials in Phase 7.`
+    `Storage provider "${provider}" is not supported. Use "local" or "vercel-blob".`
   );
 }

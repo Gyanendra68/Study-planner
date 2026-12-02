@@ -17,7 +17,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StateNotice } from "@/components/ui/state-notice";
-import type { ActivityEvent, StudyDocument } from "@/types/study";
+import type { ActivityEvent, StudyDocument, StudyTask } from "@/types/study";
 
 export default function DashboardPage() {
   const { t } = useLanguage();
@@ -26,7 +26,13 @@ export default function DashboardPage() {
   const studentName = profile?.displayName ?? user?.displayName ?? "Student";
 
   const [recentDocs, setRecentDocs] = useState<StudyDocument[]>([]);
+  const [upcomingTasks, setUpcomingTasks] = useState<StudyTask[]>([]);
   const [recentActivity, setRecentActivity] = useState<ActivityEvent[]>([]);
+  const [onboarding, setOnboarding] = useState({
+    hasReadyDoc: false,
+    hasNotes: false,
+    hasQuizOrTask: false,
+  });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -44,11 +50,15 @@ export default function DashboardPage() {
         if (!res.ok) return;
         const data = (await res.json()) as {
           recentDocuments?: StudyDocument[];
+          upcomingTasks?: StudyTask[];
           recentActivity?: ActivityEvent[];
+          onboarding?: { hasReadyDoc: boolean; hasNotes: boolean; hasQuizOrTask: boolean };
         };
         if (active) {
           setRecentDocs(data.recentDocuments ?? []);
+          setUpcomingTasks(data.upcomingTasks ?? []);
           setRecentActivity(data.recentActivity ?? []);
+          if (data.onboarding) setOnboarding(data.onboarding);
         }
       } finally {
         if (active) setLoading(false);
@@ -60,8 +70,6 @@ export default function DashboardPage() {
     };
   }, [getIdToken]);
 
-  const hasReadyDoc = recentDocs.some((d) => d.status === "ready");
-
   const quickActions = [
     { href: "/documents", label: t.nav.documents, icon: FileText },
     { href: "/chat", label: t.nav.chat, icon: MessageSquareText },
@@ -69,6 +77,8 @@ export default function DashboardPage() {
     { href: "/quiz", label: t.nav.quiz, icon: HelpCircle },
     { href: "/planner", label: t.nav.planner, icon: CalendarCheck2 },
   ];
+
+  const stepDone = [true, onboarding.hasReadyDoc, onboarding.hasNotes, onboarding.hasQuizOrTask];
 
   return (
     <div className="space-y-6">
@@ -90,22 +100,19 @@ export default function DashboardPage() {
         </CardHeader>
         <CardContent>
           <ul className="space-y-2.5">
-            {dash.onboardingSteps.map((step, index) => {
-              const done = index === 0 || (index === 1 && hasReadyDoc);
-              return (
-                <li
-                  key={step}
-                  className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-sm dark:border-slate-800 dark:bg-slate-950/50"
-                >
-                  {done ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                  ) : (
-                    <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
-                  )}
-                  <span className="text-slate-700 dark:text-slate-200">{step}</span>
-                </li>
-              );
-            })}
+            {dash.onboardingSteps.map((step, index) => (
+              <li
+                key={step}
+                className="flex items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-sm dark:border-slate-800 dark:bg-slate-950/50"
+              >
+                {stepDone[index] ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+                ) : (
+                  <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" aria-hidden="true" />
+                )}
+                <span className="text-slate-700 dark:text-slate-200">{step}</span>
+              </li>
+            ))}
           </ul>
         </CardContent>
       </Card>
@@ -171,7 +178,22 @@ export default function DashboardPage() {
             <CardTitle>{dash.upcomingTasksTitle}</CardTitle>
           </CardHeader>
           <CardContent>
-            <StateNotice variant="empty" title={t.states.emptyTitle} description={dash.upcomingTasksEmpty} />
+            {loading ? (
+              <StateNotice variant="loading" title={t.states.loadingTitle} description={t.states.loadingBody} />
+            ) : upcomingTasks.length === 0 ? (
+              <StateNotice variant="empty" title={t.states.emptyTitle} description={dash.upcomingTasksEmpty} />
+            ) : (
+              <ul className="space-y-2.5">
+                {upcomingTasks.map((tk) => (
+                  <li key={tk.taskId} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 p-3 text-xs dark:border-slate-800">
+                    <Link href="/planner" className="truncate font-medium text-slate-800 hover:text-indigo-600 dark:text-slate-200">
+                      {tk.title}
+                    </Link>
+                    <Badge variant="neutral">{tk.dueDate}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
         </Card>
 

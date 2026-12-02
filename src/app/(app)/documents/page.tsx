@@ -158,20 +158,36 @@ export default function DocumentsPage() {
 
       const { document, ticket } = ticketData as {
         document: StudyDocument;
-        ticket: { uploadUrl: string; method: string };
+        ticket: {
+          provider: string;
+          storagePath: string;
+          uploadUrl: string;
+          method: "PUT" | "VERCEL_BLOB_CLIENT";
+          clientToken?: string;
+        };
       };
 
-      const uploadRes = await fetch(ticket.uploadUrl, {
-        method: ticket.method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/pdf",
-        },
-        body: file,
-      });
-      const uploadJson = await uploadRes.json();
-      if (!uploadRes.ok) {
-        throw new Error(uploadJson?.error?.message ?? "Upload transfer failed.");
+      if (ticket.method === "VERCEL_BLOB_CLIENT" && ticket.clientToken) {
+        const { put } = await import("@vercel/blob/client");
+        await put(ticket.storagePath, file, {
+          access: "private",
+          token: ticket.clientToken,
+          contentType: "application/pdf",
+          multipart: file.size > 4 * 1024 * 1024,
+        });
+      } else {
+        const uploadRes = await fetch(ticket.uploadUrl, {
+          method: ticket.method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/pdf",
+          },
+          body: file,
+        });
+        const uploadJson = await uploadRes.json();
+        if (!uploadRes.ok) {
+          throw new Error(uploadJson?.error?.message ?? "Upload transfer failed.");
+        }
       }
 
       setUploadStage(page.extractingStep);

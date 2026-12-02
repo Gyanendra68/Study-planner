@@ -2,7 +2,8 @@ export interface UploadTicket {
   provider: "local" | "vercel-blob" | "supabase" | "firebase";
   storagePath: string;
   uploadUrl: string;
-  method: "PUT";
+  method: "PUT" | "VERCEL_BLOB_CLIENT";
+  clientToken?: string;
 }
 
 export interface StorageProvider {

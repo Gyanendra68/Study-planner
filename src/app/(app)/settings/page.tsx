@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/providers/language-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -12,7 +13,8 @@ import { Input } from "@/components/ui/input";
 export default function SettingsPage() {
   const { t, language } = useLanguage();
   const { theme } = useTheme();
-  const { user, profile, updateUserProfile, resetPassword } = useAuth();
+  const { user, profile, updateUserProfile, resetPassword, signOut, getIdToken } = useAuth();
+  const router = useRouter();
   const page = t.pages.settings;
 
   const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null);
@@ -20,6 +22,10 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [showDeleteBox, setShowDeleteBox] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,6 +68,30 @@ export default function SettingsPage() {
       setStatusMessage(t.auth.resetSent);
     } catch {
       setErrorMessage(t.states.errorTitle);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteText.trim() !== "DELETE") return;
+    const token = await getIdToken();
+    if (!token) return;
+
+    setDeleting(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data?.error?.message ?? "Account deletion failed.");
+      }
+      await signOut();
+      router.replace("/");
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Account deletion failed.");
+      setDeleting(false);
     }
   };
 
@@ -170,6 +200,52 @@ export default function SettingsPage() {
           <Button variant="outline" size="sm" onClick={handlePasswordReset} disabled={!user?.email}>
             {t.auth.resetTitle}
           </Button>
+        </CardContent>
+      </Card>
+
+      {/* Danger Zone: Cascade Account Deletion */}
+      <Card className="border-rose-200 dark:border-rose-900/60">
+        <CardHeader>
+          <CardTitle className="text-rose-700 dark:text-rose-400">{page.dangerTitle}</CardTitle>
+          <CardDescription>{page.dangerBody}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!showDeleteBox ? (
+            <Button variant="danger" size="sm" onClick={() => setShowDeleteBox(true)}>
+              {page.deleteTrigger}
+            </Button>
+          ) : (
+            <div className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-900/60 dark:bg-rose-950/20">
+              <Input
+                name="confirmDelete"
+                label={page.deleteConfirmPrompt}
+                placeholder="DELETE"
+                value={deleteText}
+                onChange={(e) => setDeleteText(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={deleteText.trim() !== "DELETE"}
+                  isLoading={deleting}
+                  onClick={handleDeleteAccount}
+                >
+                  {page.deleteConfirmButton}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setShowDeleteBox(false);
+                    setDeleteText("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
